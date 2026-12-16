@@ -1,5 +1,6 @@
 package io.github.a6000.tweak;
 
+import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -18,6 +19,8 @@ public class DeveloperActivity extends ItemActivity {
     private WifiManager wifiManager;
     private BroadcastReceiver receiver;
     private BaseItem wifiSwitch;
+    private AlphaPrismLook alphaPrismLook;
+    private BaseItem alphaPrismSwitch;
 
     /** A daemon switch: start/stop, then wait for the process to appear/disappear. */
     private abstract static class DaemonAdapter implements SwitchItem.Adapter {
@@ -64,6 +67,7 @@ public class DeveloperActivity extends ItemActivity {
 
         connectivityManager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
         wifiManager = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        alphaPrismLook = new AlphaPrismLook(this);
 
         wifiSwitch = addSwitch("Enable Wifi", new SwitchItem.Adapter() {
             @Override
@@ -156,6 +160,65 @@ public class DeveloperActivity extends ItemActivity {
 
         addLabel("These stop at power-off. To start them at every power-on, use the Boot tab.");
 
+        addLabel("AlphaPrism");
+        alphaPrismSwitch = addSwitch("Enable Look Menu", new SwitchItem.AsyncAdapter() {
+            @Override
+            public boolean isAvailable() {
+                return alphaPrismLook.isSupported();
+            }
+
+            @Override
+            public boolean isEnabled() {
+                return alphaPrismLook.isInstalled();
+            }
+
+            @Override
+            public boolean isPending() {
+                return alphaPrismLook.isPending();
+            }
+
+            @Override
+            public void setEnabled(boolean enabled) {
+                if (!enabled) {
+                    new AlertDialog.Builder(DeveloperActivity.this)
+                            .setTitle("Full restart required")
+                            .setMessage("A full reboot that restarts im.elf is required to remove this RAM-only modification. Normal camera power-off may suspend im.elf and keep it installed.")
+                            .setPositiveButton("OK", null)
+                            .show();
+                    return;
+                }
+
+                new AlertDialog.Builder(DeveloperActivity.this)
+                        .setTitle("Install Look Menu")
+                        .setMessage("Close the camera's native MENU before installing. A full reboot that restarts im.elf removes this RAM-only modification; normal camera power-off may only suspend it.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Install", (dialog, which) -> {
+                            alphaPrismLook.install(error -> {
+                                alphaPrismSwitch.update();
+                                if (error != null) {
+                                    new AlertDialog.Builder(DeveloperActivity.this)
+                                            .setTitle("AlphaPrism installation failed")
+                                            .setMessage(error)
+                                            .setPositiveButton("OK", null)
+                                            .show();
+                                }
+                            });
+                            alphaPrismSwitch.update();
+                        })
+                        .show();
+            }
+
+            @Override
+            public String getSummary() {
+                return alphaPrismLook.getSummary();
+            }
+
+            @Override
+            public String getUnavailableSummary() {
+                return alphaPrismLook.getSummary();
+            }
+        });
+
         addButton("Wifi settings", this::onSettingsButtonClicked);
 
         receiver = new BroadcastReceiver() {
@@ -175,6 +238,7 @@ public class DeveloperActivity extends ItemActivity {
         f.addAction(WifiManager.SUPPLICANT_STATE_CHANGED_ACTION);
         f.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
         registerReceiver(receiver, f);
+        alphaPrismLook.refresh(error -> alphaPrismSwitch.update());
     }
 
     @Override

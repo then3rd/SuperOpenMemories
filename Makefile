@@ -46,7 +46,10 @@ ADB_OBJS := $(ADB_SRCS:native/adbd/adb/%.c=$(B)/adbd/%.o)
 
 # Everything under lib/armeabi/ in the apk. The installer only unpacks lib*.so, so the
 # executables and text files are named that way.
-LIBS := $(addprefix $(B)/apk/lib/armeabi/,libtweak.so libadbd.so libpokemem.so libboot.so libwatch.so libpatches.so)
+MODS_MENU_HELPER := libmodsmenu.so
+LIBS := $(addprefix $(B)/apk/lib/armeabi/,libtweak.so libadbd.so libpokemem.so $(MODS_MENU_HELPER) libboot.so libwatch.so libpatches.so)
+LIB_FILES := $(patsubst $(B)/apk/%,%,$(LIBS))
+MM_BUILD := $(B)/mods_menu
 
 JAVA_SRCS := $(shell find app/src -name '*.java')
 RES := $(shell find app/res -type f)
@@ -87,6 +90,28 @@ $(B)/apk/lib/armeabi/libpokemem.so: native/pokemem.c
 	arm-none-eabi-gcc -march=armv7-a -marm -Os -nostdlib -static -ffreestanding -fno-builtin -e _start \
 		-Wl,--build-id=none -o $@ $<
 
+$(MM_BUILD)/payload.bin: native/mods_menu/payload/build.sh native/mods_menu/payload/mods_menu.c \
+		native/mods_menu/payload/mods_menu.h native/mods_menu/payload/payload.ld \
+		native/mods_menu/payload/look_logc3.inc native/mods_menu/payload/look_slog2.inc
+	sh native/mods_menu/payload/build.sh $(TC) $(MM_BUILD)
+
+$(MM_BUILD)/payload_offsets.h: $(MM_BUILD)/payload.bin
+	@test -f $@
+
+$(MM_BUILD)/payload_bytes.h: $(MM_BUILD)/payload.bin native/mods_menu/embed_payload.py
+	/usr/bin/python3 -I native/mods_menu/embed_payload.py $< $@
+
+$(B)/apk/lib/armeabi/$(MODS_MENU_HELPER): native/mods_menu/installer.c native/mods_menu/payload/mods_menu.h \
+		native/mods_menu/menu_layout.h \
+		$(MM_BUILD)/payload_offsets.h $(MM_BUILD)/payload_bytes.h
+	@mkdir -p $(@D)
+	arm-none-eabi-gcc -std=gnu11 -march=armv7-a -marm -mfloat-abi=soft -msoft-float -Os \
+		-nostdlib -static -ffreestanding -fno-builtin -fno-pic -fno-pie -fno-stack-protector \
+		-fomit-frame-pointer -Wall -Wextra -Werror -I$(MM_BUILD) -Inative/mods_menu \
+		-Wl,-e,_start -Wl,--no-undefined -Wl,--build-id=none -o $@ $<
+	$(TC)/bin/llvm-objdump -d $@ > $(MM_BUILD)/installer.dis
+	! grep -E '\b(v[a-z]+\.(f32|f64|i32|32|64)|vpush|vpop|vldr|vstr|vmov)\b' $(MM_BUILD)/installer.dis
+
 $(B)/apk/lib/armeabi/libboot.so: app/root/boot.sh
 	@mkdir -p $(@D)
 	cp $< $@
@@ -120,7 +145,7 @@ $(KS):
 $(APK): $(B)/res.apk $(B)/classes.dex $(LIBS) $(KS)
 	cp $(B)/res.apk $(B)/unsigned.apk
 	cp $(B)/classes.dex $(B)/apk/classes.dex
-	cd $(B)/apk && zip -q -r ../unsigned.apk classes.dex lib
+	cd $(B)/apk && zip -q ../unsigned.apk classes.dex $(LIB_FILES)
 	$(BT)/zipalign -f 4 $(B)/unsigned.apk $(B)/aligned.apk
 	$(BT)/apksigner sign --ks $(KS) --ks-pass pass:android --key-pass pass:android --min-sdk-version 10 \
 		--v1-signing-enabled true --v2-signing-enabled false --v3-signing-enabled false --out $@ $(B)/aligned.apk
@@ -133,8 +158,8 @@ install: $(APK)
 	adb -s $(CAM):5555 install -r $(APK)
 
 # --- host ---
-test:
-	uv run --project host pytest host/tests
+test: $(MM_BUILD)/payload.bin
+	uv run --project host --group dev python -m pytest host/tests
 
 lint:
 	uv run --project host ruff check host

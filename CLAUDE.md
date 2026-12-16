@@ -7,6 +7,8 @@ On fw 3.21 the camera jumps from live view to playback ("No memory card. Cannot 
 
 `app/` (`io.github.a6000.tweak`) replaces hdmifix and OpenMemories-Tweak: Tweak's features plus power-on actions (Wi-Fi/telnet/ADB flags and memory patches from `app/patches/`). 2026-11-10: installed on the camera; it launches, the Info/Region/Developer tabs and the boot patch work, and `watch.sh` brings Wi-Fi up at power-on. Not yet checked: our `adbd`, telnet/ADB at power-on after a power cycle, the backup write paths (Video/Region/Protection switches), and behaviour after a battery pull. Keep `hdmifix/` until those pass.
 
+The experimental AlphaPrism Look integration is in the Developer tab, with its native installer under `native/mods_menu/`. Keep its current on-camera status and usage/restart details in `docs/technical.md`.
+
 Open items:
 - If HDMI starts within the first ~2 s after power-on, the patch may not be in place yet.
 - Not ported: Tweak's root protection fallback for Japanese-only (J1) cameras; PMCA-RE's GitHub app list and Sony market client.
@@ -17,6 +19,7 @@ Open items:
 | `Makefile` | `make` → `build/a6000tweak.apk`; `install` (`CAM=ip`), `test`, `lint`, `ci`, `stubs` |
 | `app/` | The app. Java in `src/`, JNI in `jni/tweak.c`, root scripts `root/boot.sh` + `root/watch.sh`, patch definitions `patches/*.patch` |
 | `native/pokemem.c` | Freestanding ARM tool: dump / verified write / scan another process's memory via `/proc/PID/mem` |
+| `native/mods_menu/` | Experimental AlphaPrism Look installer, ARM payload and layout tests |
 | `native/stubs/*.syms`, `mkstubs.py` | Export lists of the camera's Android libc/libcutils/libosal_uipc; the build links against stubs made from them |
 | `native/compat.h`, `crt0.S` | Restore Android 2.3 bionic behaviour that NDK 26 headers/crt dropped |
 | `native/adbd/` | Vendored AOSP 2.3 adbd sources (Apache-2.0), unmodified |

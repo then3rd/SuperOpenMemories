@@ -27,6 +27,11 @@ public class ItemActivity extends BaseActivity {
             String getSummary();
         }
 
+        public interface AsyncAdapter extends Adapter {
+            boolean isPending();
+            String getUnavailableSummary();
+        }
+
         private final Adapter adapter;
         private final TextView titleView;
         private final TextView summaryView;
@@ -59,11 +64,15 @@ public class ItemActivity extends BaseActivity {
         @Override
         public void update() {
             boolean available = adapter.isAvailable();
-            boolean enabled = available && adapter.isEnabled();
-            String summary = available ? adapter.getSummary() : "";
-            checkBox.setEnabled(available);
+            AsyncAdapter asyncAdapter = adapter instanceof AsyncAdapter ? (AsyncAdapter) adapter : null;
+            boolean pending = asyncAdapter != null && asyncAdapter.isPending();
+            boolean enabled = available && (adapter.isEnabled() || pending);
+            String summary = available ? adapter.getSummary() :
+                    asyncAdapter == null ? "" : asyncAdapter.getUnavailableSummary();
+            checkBox.setEnabled(available && !pending);
             checkBox.setChecked(enabled);
-            summaryView.setText(!available ? "(not available)" : !"".equals(summary) ? summary : enabled ? "Enabled" : "Disabled");
+            summaryView.setText(!available && "".equals(summary) ? "(not available)" :
+                    !"".equals(summary) ? summary : enabled ? "Enabled" : "Disabled");
         }
 
         private void showError(Exception e) {

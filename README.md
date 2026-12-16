@@ -6,14 +6,24 @@ Unofficial and not affiliated with Sony. Use at your own risk.
 
 ## Features
 - **HDMI fix**, on by default. The camera's UI sends itself a fake Playback button press when HDMI output starts. The app skips that one step by changing 2 bytes in the running UI program's memory after every power-on. It **never writes to the camera's firmware or flash**; turning it off restores the original bytes.
+- **Experimental AlphaPrism Look:** manually install a native Sony MENU row with `Off`, `LogC3` and `S-Log2` from the Developer tab. It is restricted to ILCE-6000 firmware 3.21 and modifies runtime memory only. On-camera testing reports that LogC3 works, though the image looks noisier than Off; S-Log2 in this app build is not yet camera-tested.
 - **Boot tab:** things to do at every power-on without opening the app: start Wi-Fi, telnet or ADB, and turn each memory patch on or off.
 - **Tweak's tabs:** Info, Video (recording limit), Region (all languages, PAL/NTSC selector), Protection, Developer (Wi-Fi, telnet, ADB).
 - **Logs tab:** power-on settings, what ran at the last power-on, and the app's own log.
 
-## Status (2026-11-10)
+## Status (2026-12-16)
 Tested on one camera.
 - **Works:** install, launch, the Info, Region and Developer tabs, the HDMI patch at power-on, Wi-Fi at power-on.
-- **Not yet verified:** the bundled `adbd` (built from source), the Video/Region/Protection switches that write camera settings, telnet/ADB at power-on after a power cycle, and what happens after the battery is removed.
+- **AlphaPrism Look:** installed and reported working on-camera; the Look row appears after the native MENU is closed completely to the viewfinder and reopened. LogC3 is reported working; S-Log2 has not yet been tested in this app build.
+- **Not yet verified:** the bundled `adbd` (built from source), the Video/Region/Protection switches that write camera settings, and telnet/ADB at power-on after a power cycle.
+
+## AlphaPrism Look (experimental)
+
+1. In the app's Developer tab, install AlphaPrism Look while the camera's native MENU is closed.
+2. Close the MENU all the way back to viewfinder/live view, then open it again; this is required for `Look` to appear.
+3. Choose `Look → LogC3` or `Look → S-Log2` to enable a look, or `Look → Off` to restore the saved ISP values. S-Log2 is experimental and not yet tested on-camera in this app build.
+
+This feature is limited to the ILCE-6000 on firmware 3.21 and changes RAM only. `Off` restores the ISP values but leaves the menu hooks installed. A normal power-off may suspend `im.elf` without clearing them. To force a full restart and remove the hooks, switch the camera off, remove and reinsert the battery, then power it on again.
 
 ## Requirements
 - ILCE-6000. The HDMI patch needs firmware **3.21**: it checks the bytes first and does nothing on other versions.
@@ -40,7 +50,8 @@ Telnet is a **root shell with no password** on port 23, and ADB on port 5555 has
 
 ## Known limits
 - If HDMI starts in the first ~2 seconds after power-on, that first time may still jump to playback.
-- Not tested after removing the battery. If the camera jumps to playback afterwards, open the application menu once, or press **Run power-on actions now** on the Boot tab.
+- The AlphaPrism Look hooks live in `im.elf` memory. The camera's normal power-off can suspend that process instead of restarting it; remove and reinsert the battery after switching off to force a full restart and clear the hooks.
+- Boot-action behavior after removing the battery has not been verified. If the HDMI fix is not active afterward, open the application menu once or press **Run power-on actions now** on the Boot tab.
 - Tweak's protection fallback for Japanese-only (J1) cameras is not ported.
 
 ## HDMI Fix (minimal alternative)
